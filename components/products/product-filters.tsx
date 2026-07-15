@@ -37,8 +37,15 @@ export function ProductFilters({ totalCount }: { totalCount: number }) {
   const [isPending, startTransition] = useTransition();
 
   const [searchValue, setSearchValue] = useState(searchParams.get("q") ?? "");
-  const variant = searchParams.get("variant") ?? "all";
-  const sort = searchParams.get("sort") ?? "default";
+
+  // Fall back to the default option for anything that isn't a recognized
+  // value — e.g. a hand-edited or stale URL — so the <Select> always shows
+  // real text instead of rendering blank because its value matches no item.
+  const rawVariant = searchParams.get("variant");
+  const variant = (PRODUCT_VARIANTS as readonly string[]).includes(rawVariant ?? "") ? rawVariant! : "all";
+  const rawSort = searchParams.get("sort");
+  const sort = PRODUCT_SORTS.some((s) => s.value === rawSort) ? rawSort! : "default";
+
   const hasActiveFilters = searchParams.has("q") || searchParams.has("variant") || searchParams.has("sort");
 
   function commitParams(patch: Record<string, string | undefined>) {

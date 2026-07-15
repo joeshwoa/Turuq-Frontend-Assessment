@@ -22,7 +22,7 @@ deliberate and kept as low in the tree as possible:
 | `components/layout/theme-toggle.tsx`, `mobile-nav.tsx` | Client | Local UI state (open/closed, mounted flag) |
 | `components/home/hero-scene.tsx` | Client | WebGL/three.js needs the browser's canvas + `window` |
 | `components/motion/reveal.tsx`, `tilt-card.tsx` | Client | Framer Motion reads pointer/scroll position |
-| `components/products/product-detail-client.tsx`, `product-edit-form.tsx` | Client | Local state for the live-updating summary, form handling |
+| `components/products/product-detail-client.tsx`, `product-edit-form.tsx`, `variant-combobox.tsx` | Client | Local state for the live-updating summary, form handling, dropdown open state |
 | `components/products/product-card.tsx`, `home/profile-card.tsx`, `product-grid.tsx` | Server | Pure presentational, no interactivity of their own |
 | `components/products/product-filters.tsx` | Client | Debounced input, `useTransition`, reads/writes the URL |
 | `components/products/product-pagination.tsx` | Server | Plain `<Link>`s built from `searchParams` — no client state needed |
@@ -155,6 +155,18 @@ always bypass the browser. This is also why `lib/product-schema.ts`, not
 constant: a file with a top-level `"use server"` directive may only export
 async functions — every other export is treated as a callable server
 reference, so a plain object has to live in an ordinary module instead.
+
+**The Variant field is a creatable combobox, not a plain text input.**
+`VariantCombobox` (Popover + cmdk `Command`, `shouldFilter={false}` so the
+component controls its own filtering instead of fighting cmdk's built-in
+fuzzy match) is wired into `ProductEditForm` via react-hook-form's
+`Controller` rather than `register`, since it isn't a native `<input>`.
+It's seeded with `PRODUCT_VARIANTS` (the same fixed list the `/products`
+filter dropdown uses) but lets you type something else and "Create" it.
+New variants only exist for that component's lifetime — there's no
+variant-catalog endpoint on the demo API to persist a growing list to, and
+deliberately no attempt to sync a newly-created variant back into the
+`/products` filter dropdown's options, which stays scoped to the fixed set.
 
 ## Theming
 

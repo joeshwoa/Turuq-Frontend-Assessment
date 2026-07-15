@@ -4,10 +4,13 @@ A Next.js frontend technical assessment for Turuq — a small, calm, minimal
 web app for a **Warehouse Moderator** to browse and update product records.
 Built by Joshua.
 
-Live locally at `http://localhost:3000` after setup below. Full design/build
-notes are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); a from-scratch
-explanation of every Next.js concept used (aimed at a Flutter developer) is
-in [`docs/NEXTJS_FOR_FLUTTER_DEVS.md`](docs/NEXTJS_FOR_FLUTTER_DEVS.md).
+**Live demo:** https://turuq-frontend-assessment.vercel.app
+
+Also runs locally at `http://localhost:3000` after setup below. Full
+design/build notes are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); a
+from-scratch explanation of every Next.js concept used (aimed at a Flutter
+developer) is in
+[`docs/NEXTJS_FOR_FLUTTER_DEVS.md`](docs/NEXTJS_FOR_FLUTTER_DEVS.md).
 
 ## Stack
 
@@ -70,6 +73,10 @@ Every bullet from the assessment brief, and where it's implemented:
   the change in the summary above immediately —
   [`components/products/product-edit-form.tsx`](components/products/product-edit-form.tsx),
   [`components/products/product-detail-client.tsx`](components/products/product-detail-client.tsx).
+- ✅ Variant is a searchable dropdown seeded with the standard sizes, not a
+  free-text field — with a "Create" option for a variant that isn't in the
+  list yet, so it never blocks on an unexpected size/type —
+  [`components/products/variant-combobox.tsx`](components/products/variant-combobox.tsx).
 - ✅ Kept minimal by design — no 3D, no heavy motion, just the summary and
   the form.
 

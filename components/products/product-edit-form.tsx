@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, startTransition } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { Loader2, Save } from "lucide-react";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VariantCombobox } from "@/components/products/variant-combobox";
 import { updateProduct } from "@/actions/product-actions";
 import {
   productFormSchema,
@@ -58,6 +59,7 @@ export function ProductEditForm({
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors },
   } = useForm<FormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -114,7 +116,13 @@ export function ProductEditForm({
 
         <div className="space-y-2">
           <Label htmlFor="productVariant">Variant</Label>
-          <Input id="productVariant" {...register("productVariant")} aria-invalid={!!errors.productVariant} />
+          <Controller
+            name="productVariant"
+            control={control}
+            render={({ field }) => (
+              <VariantCombobox id="productVariant" value={field.value} onChange={field.onChange} />
+            )}
+          />
           {errors.productVariant && (
             <p className="text-sm text-destructive">{errors.productVariant.message}</p>
           )}
