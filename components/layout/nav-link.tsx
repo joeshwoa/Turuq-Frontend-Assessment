@@ -34,29 +34,8 @@ const ICONS: Record<NavItem["icon"], LucideIcon> = {
  */
 export function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const isActive = item.disabled
-    ? false
-    : item.href === "/"
-      ? pathname === "/"
-      : pathname.startsWith(item.href);
+  const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
   const Icon = ICONS[item.icon];
-
-  if (item.disabled) {
-    return (
-      <div
-        className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/40"
-        aria-disabled="true"
-      >
-        <span className="flex items-center gap-3">
-          <Icon className="size-4" aria-hidden="true" />
-          {item.label}
-        </span>
-        <Badge variant="outline" className="text-[10px] font-normal text-sidebar-foreground/40">
-          Soon
-        </Badge>
-      </div>
-    );
-  }
 
   return (
     <Link
@@ -64,7 +43,7 @@ export function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () =
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+        "relative flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
         isActive
           ? "text-sidebar-primary-foreground"
           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -77,8 +56,21 @@ export function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () =
           transition={{ type: "spring", stiffness: 400, damping: 32 }}
         />
       )}
-      <Icon className="relative size-4" aria-hidden="true" />
-      <span className="relative">{item.label}</span>
+      <span className="relative flex items-center gap-3">
+        <Icon className="size-4" aria-hidden="true" />
+        {item.label}
+      </span>
+      {item.soon && (
+        <Badge
+          variant="outline"
+          className={cn(
+            "relative text-[10px] font-normal",
+            isActive ? "border-sidebar-primary-foreground/30 text-sidebar-primary-foreground/80" : "text-sidebar-foreground/50"
+          )}
+        >
+          Soon
+        </Badge>
+      )}
     </Link>
   );
 }

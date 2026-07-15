@@ -23,7 +23,9 @@ deliberate and kept as low in the tree as possible:
 | `components/home/hero-scene.tsx` | Client | WebGL/three.js needs the browser's canvas + `window` |
 | `components/motion/reveal.tsx`, `tilt-card.tsx` | Client | Framer Motion reads pointer/scroll position |
 | `components/products/product-detail-client.tsx`, `product-edit-form.tsx` | Client | Local state for the live-updating summary, form handling |
-| `components/products/product-card.tsx`, `home/profile-card.tsx` | Server | Pure presentational, no interactivity of their own |
+| `components/products/product-card.tsx`, `home/profile-card.tsx`, `product-grid.tsx` | Server | Pure presentational, no interactivity of their own |
+| `components/products/product-filters.tsx` | Client | Debounced input, `useTransition`, reads/writes the URL |
+| `components/products/product-pagination.tsx` | Server | Plain `<Link>`s built from `searchParams` — no client state needed |
 
 A Server Component can render a Client Component as a child (that's how
 `app/page.tsx` — server — renders `<HeroSection>` — client — which in turn
@@ -41,14 +43,14 @@ page rather than fetching it itself.
 build* if any Client Component ever tries to import it, so fetch logic (and,
 in a real app, API keys) can never leak into the browser bundle.
 
-- `getProducts()` fetches the full list with `next: { revalidate: 60 }` —
-  Next.js caches the response and only re-fetches at most once a minute.
-  This is Next's ISR (Incremental Static Regeneration) applied to a single
-  `fetch` call, not the whole page.
+- `getProducts(query)` fetches **one page** of results with `next: {
+  revalidate: 60 }` — see "Pagination, filtering & sorting" below for the
+  full design; the short version is that the payload size stays constant
+  regardless of how many products exist.
 - `getProduct(id)` does **not** call `GET /products/:id` — that route is
   broken on this shared demo API (confirmed with `curl`; see the README's
-  "Known limitation" section). It reuses `getProducts()` (already cached)
-  and finds the match in memory instead.
+  "Known limitation" section). It fetches the full list (cached) and finds
+  the match in memory instead.
 - Both normalize the API's numeric `id` field to a string once, at the
   boundary (`normalizeProduct`), so the rest of the app can trust
   `Product.id: string` without re-checking.
@@ -57,6 +59,76 @@ Because `getProducts()` is `await`-ed directly inside a Server Component,
 Next.js automatically wraps the route in a Suspense boundary using
 `loading.tsx` as the fallback — there's no manual "isLoading" state to wire
 up, unlike a typical client-fetched app.
+
+## Pagination, filtering & sorting — and why it's built this way
+
+The brief only asks for "displays all products in the warehouse," but a
+list has to stay fast whether the warehouse has 100 SKUs or 10 million, so
+`/products` is built around one rule: **the amount of data fetched and
+rendered per request never grows with the size of the collection.**
+
+**What changed from a naive approach.** An earlier version of this page
+fetched the *entire* product list once and did search/sort in the browser
+with `useState`/`useMemo`. That's fine at 100 records and actively wrong at
+scale — every visit re-downloads and re-renders the whole dataset, no
+matter how many records actually exist. `/products` now fetches only the
+current page:
+
+```
+URL: /products?q=chair&variant=Small&sort=price-asc&page=2
+                 │        │            │             │
+                 │        │            │             └─ which page (small, constant-size fetch)
+                 │        │            └─ delegated to the API (sortBy/order)
+                 │        └─ delegated to the API (productVariant, exact)
+                 └─ delegated to the API (productName, partial match — confirmed via curl)
+```
+
+`lib/api.ts`'s `getProducts(query)` builds these as real query params on
+the mockapi request — `page`/`limit`/`productName`/`productVariant`/
+`sortBy`/`order` are all handled server-side by the API itself (verified
+directly with `curl`, including that filter + sort + pagination compose
+correctly together). Nothing is fetched-then-filtered client-side anymore.
+
+**The one gap: total count.** This specific demo API doesn't expose a
+total-count header or a lightweight count endpoint, so there's no cheap
+way to know "page 3 of how many?" without asking. `getProducts` works
+around this with a second, separately-cached request (`revalidate: 300`,
+5 minutes, vs. 60 seconds for the actual page data) that applies the same
+filters with a large limit, and takes `.length`. That request's cost scales
+with the *filtered* result size, not the page size — an honest limitation
+of this particular backend, not of the pagination approach. A real API
+would return the total alongside the page of data (e.g. an
+`X-Total-Count` header), and `getProducts`'s return shape
+(`{ items, totalCount, page, limit, totalPages }`) is written so that swap
+wouldn't require changing anything downstream — `ProductPagination` and
+`ProductFilters` only ever consume that shape, never the raw fetch.
+
+**Filtering was scoped to what the API actually supports.** `curl` testing
+confirmed `productName` (partial match) and `productVariant` (exact match)
+work, and `sortBy`/`order` (not `_sort`/`_order` — that's json-server's
+convention, not this API's) work. A `productPrice_gte`/`_lte` range filter
+does **not** work (confirmed 404) — rather than fake a partially-working
+price range client-side against only the current page (which would
+silently give wrong results once real pagination is in play), that filter
+was left out entirely. Search + variant + sort is the "advanced filter"
+set that's actually backed correctly end-to-end.
+
+**Debouncing.** `ProductFilters` calls `router.replace` — a real
+navigation, whether against this mock API or a production one — so typing
+"wireless mouse" character-by-character must not fire a request per
+keystroke. `lib/use-debounced-callback.ts` delays the URL update until
+400ms after the last keystroke. The variant/sort `<Select>`s skip the
+debounce — a discrete choice doesn't need one.
+
+**Why the grid doesn't flash to a loading skeleton on every filter
+change.** `commitParams` in `product-filters.tsx` wraps `router.replace`
+in `startTransition`. That's the specific mechanism (not just avoiding a
+React warning) that lets Next.js keep the *previous* render on screen —
+dimmed only by whatever `isPending` affordance the component chooses to
+show — while the server re-fetches with new params, instead of unmounting
+to `loading.tsx`. `loading.tsx`'s shimmer is what a *hard* entry into
+`/products` sees (first visit, full reload, or before hydration); soft
+filter/sort/page changes never hit it once JS has loaded.
 
 ## The product update flow (Server Actions)
 
@@ -132,11 +204,12 @@ kind of budget — everywhere else (product list, product detail) stays
 
 - A "Skip to content" link (visually hidden until focused) precedes the
   sidebar in `AppShell`.
-- The sidebar's disabled placeholder links (`Dashboard`, `Settings`) render
-  as non-interactive `<div aria-disabled="true">`, not disabled `<a>` tags
-  (anchors can't be meaningfully disabled).
+- The sidebar's `Dashboard`/`Settings` placeholders are real, reachable
+  routes (`app/dashboard`, `app/settings` — simple "coming soon" screens)
+  with a "Soon" badge, not disabled/dead links — a keyboard or screen
+  reader user can still reach and understand them.
 - Icon-only buttons (theme toggle, mobile menu trigger) have explicit
-  `aria-label`s.
+  `aria-label`s, as do the search input and each filter `<Select>`.
 - Form fields use `<Label htmlFor>` pairing and `aria-invalid` tied to
   react-hook-form's error state.
 - Every animation respects `prefers-reduced-motion`, as above.
