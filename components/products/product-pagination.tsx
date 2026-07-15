@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,6 +35,10 @@ export function ProductPagination({
 
   return (
     <nav aria-label="Pagination" className="flex items-center justify-center gap-1 pt-4">
+      <PageLink href={hrefForPage(1)} disabled={page <= 1} aria-label="First page">
+        <ChevronsLeft className="size-4" aria-hidden="true" />
+      </PageLink>
+
       <PageLink
         href={hrefForPage(page - 1)}
         disabled={page <= 1}
@@ -61,6 +65,10 @@ export function ProductPagination({
         aria-label="Next page"
       >
         <ChevronRight className="size-4" aria-hidden="true" />
+      </PageLink>
+
+      <PageLink href={hrefForPage(totalPages)} disabled={page >= totalPages} aria-label="Last page">
+        <ChevronsRight className="size-4" aria-hidden="true" />
       </PageLink>
     </nav>
   );
